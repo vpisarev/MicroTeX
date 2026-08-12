@@ -10,6 +10,7 @@
 
 #include <QBrush>
 #include <QFont>
+#include <QRawFont>
 #include <QMap>
 #include <QPainter>
 #include <QString>
@@ -23,6 +24,14 @@ class Font_qt : public Font {
 
 private:
   QFont _font;
+  // Size the engine asked for. The engine requests fonts of size ~1 and
+  // relies on the canvas already being scaled; FreeType cannot render a
+  // QFont that small. The QFont is therefore kept large and the difference
+  // is handed back through renderScale().
+  float _size = 1.f;
+  // Font loaded straight from the file, bypassing family-name matching
+  // (see the comment on fontDataCache in the .cpp).
+  QRawFont _raw;
 
   static QMap<QString, QString> _loaded_families;
 
@@ -37,6 +46,13 @@ public:
   int getStyle() const;
 
   QFont getQFont() const;
+
+  // Factor to scale the canvas by so that the large QFont yields the
+  // requested size.
+  float renderScale() const;
+
+  // Font loaded directly from a file; invalid for fonts given by family name.
+  QRawFont rawFont() const { return _raw; }
 
   virtual float getSize() const override;
 
@@ -57,6 +73,7 @@ class TextLayout_qt : public TextLayout {
 private:
   QFont _font;
   QString _text;
+  float _scale = 1.f;  // see Font_qt::renderScale()
 
 public:
   TextLayout_qt(const std::wstring& src, const sptr<Font_qt>& font);

@@ -21,11 +21,33 @@
 #include <QTransform>
 #include <QtMath>
 #include <QFile>
+#include <QGlyphRun>
+#include <QPainterPath>
+#include <QRawFont>
 
 using namespace tex;
 using namespace std;
 
 QMap<QString, QString> Font_qt::_loaded_families;
+
+// The engine creates fonts of size ~1 and expects the canvas to be scaled
+// already. Qt cannot do that: FreeType refuses to render a 1-pixel QFont,
+// prints "render glyph failed err=62", and Qt then dereferences the null
+// bitmap and crashes the process. The QFont is therefore always kept at
+// kBasePx pixels and the requested size is obtained by scaling the canvas.
+static constexpr int kBasePx = 64;
+
+// The engine loads its cmr10/cmsy10/cmmi10 through addApplicationFont and
+// then asks for them BY FAMILY NAME. If the system happens to have a font
+// with the same name -- the LyX package ships
+// /usr/share/fonts/truetype/lyx/cmsy10.ttf, for instance -- Qt hands back
+// the system one. That font uses a different encoding, so \otimes (slot
+// U+00AB in cmsy10) came out as a left guillemet. Reading the file straight
+// into a QRawFont keeps family matching out of the picture entirely.
+static QMap<QString, QByteArray>& fontDataCache() {
+  static QMap<QString, QByteArray> cache;
+  return cache;
+}
 
 namespace tex {
 // Some wstrings arrive with a \0 at end, so we remove when converting
@@ -44,7 +66,8 @@ Font_qt::Font_qt(const string& family, int style, float size) {
 //  qInfo() << "new font" << QString::fromStdString(family) << style << size;
 
   _font.setFamily(QString::fromStdString(family));
-  _font.setPointSizeF(size);
+  _size = size;
+  _font.setPixelSize(kBasePx);  // see the comment on kBasePx
 
   _font.setBold(style & BOLD);
   _font.setItalic(style & ITALIC);
@@ -55,12 +78,22 @@ Font_qt::Font_qt(const string& file, float size)
 //  qInfo() << "new font" << QString::fromStdString(file) << size;
 
   // set size for newly loaded and previously loaded font
-  _font.setPointSizeF(size);
+  _size = size;
+  _font.setPixelSize(kBasePx);  // see the comment on kBasePx
 
   QString filename(QString::fromStdString(file));
   if(!QFile::exists(filename)) {
       filename.prepend(":/");
 //      qInfo() << "new filename" << filename;
+  }
+
+  {  // read the file ourselves, see the comment on fontDataCache
+    if (!fontDataCache().contains(filename)) {
+      QFile f(filename);
+      fontDataCache()[filename] = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    const QByteArray& data = fontDataCache()[filename];
+    if (!data.isEmpty()) _raw = QRawFont(data, kBasePx, QFont::PreferDefaultHinting);
   }
 
   if(_loaded_families.contains(filename)) {
@@ -107,7 +140,11 @@ QFont Font_qt::getQFont() const {
 }
 
 float Font_qt::getSize() const {
-  return _font.pointSizeF();
+  return _size;  // not pointSizeF(): it is no longer set
+}
+
+float Font_qt::renderScale() const {
+  return _size / static_cast<float>(kBasePx);
 }
 
 sptr<Font> Font_qt::deriveFont(int style) const {
@@ -137,7 +174,8 @@ sptr<Font> Font::_create(const string& name, int style, float size) {
 
 TextLayout_qt::TextLayout_qt(const std::wstring& src, const sptr<Font_qt>& f) :
   _font(f->getQFont()),
-  _text(wstring_to_QString(src))
+  _text(wstring_to_QString(src)),
+  _scale(f->renderScale())
 {
 }
 
@@ -145,16 +183,23 @@ void TextLayout_qt::getBounds(Rect& r) {
   QFontMetricsF fm(_font);
   QRectF br(fm.boundingRect(_text));
 
-  r.x = br.left();
-  r.y = br.top();
-  r.w = br.width();
-  r.h = br.height();
+  // metrics come from the large font, bring them to the requested size
+  r.x = br.left() * _scale;
+  r.y = br.top() * _scale;
+  r.w = br.width() * _scale;
+  r.h = br.height() * _scale;
 }
 
 void TextLayout_qt::draw(Graphics2D& g2, float x, float y) {
   Graphics2D_qt& g = static_cast<Graphics2D_qt&>(g2);
-  g.getQPainter()->setFont(_font);
-  g.getQPainter()->drawText(QPointF(x, y), _text);
+  QPainter* p = g.getQPainter();
+  // draw with the large font in a scaled-down coordinate system
+  p->save();
+  p->setFont(_font);
+  p->translate(x, y);
+  p->scale(_scale, _scale);
+  p->drawText(QPointF(0, 0), _text);
+  p->restore();
 }
 
 sptr<TextLayout> TextLayout::create(const std::wstring& src, const sptr<Font>& font) {
@@ -296,14 +341,55 @@ void Graphics2D_qt::drawChar(wchar_t c, float x, float y) {
 
 void Graphics2D_qt::drawText(const std::wstring& t, float x, float y) {
 
-  _painter->setFont(_font->getQFont());
-
   QString text = wstring_to_QString(t);
   //qInfo() << "text" << x << y << text << text.toLocal8Bit();
   //for(size_t i=0; i<t.size(); ++i)
   //  qInfo() << 'v' << int(t[i]);
 
-  _painter->drawText(QPointF(x, y), text);
+  // large font + scaled-down canvas, see kBasePx
+  const float k = _font->renderScale();
+  const QFont qf = _font->getQFont();
+  _painter->save();
+  _painter->translate(x, y);
+  _painter->scale(k, k);
+
+  // Draw by GLYPH INDEX rather than by character code. The engine works in
+  // TeX font encodings: \otimes is slot U+00AB of cmsy10, which holds the
+  // tensor sign. Plain drawText hands the string to Qt's text pipeline,
+  // which substitutes a system font for U+00AB (a guillemet was drawn), and
+  // with NoFontMerging it yields .notdef instead. QRawFont goes straight to
+  // the font's own Unicode table and performs no substitution.
+  // Prefer the file-loaded font; QRawFont::fromFont would go through family
+  // matching again and hand back the system font.
+  QRawFont raw = _font->rawFont();
+  if (!raw.isValid()) raw = QRawFont::fromFont(qf);
+  QList<quint32> idx;
+  if (raw.isValid()) idx = raw.glyphIndexesForString(text);
+  bool byGlyph = raw.isValid() && !idx.isEmpty();
+  for (quint32 g : idx) {
+    if (g == 0) { byGlyph = false; break; }  // .notdef
+  }
+  if (byGlyph) {
+    // Fill the glyph OUTLINES. A QGlyphRun over a file-loaded QRawFont draws
+    // nothing on Qt 6.10, while pathForGlyph works and additionally makes the
+    // result independent of the rasteriser and of hinting.
+    const QList<QPointF> adv = raw.advancesForGlyphIndexes(idx);
+    QPointF cur(0, 0);
+    _painter->setPen(Qt::NoPen);
+    _painter->setBrush(getQBrush());
+    for (int i = 0; i < idx.size(); ++i) {
+      QPainterPath path = raw.pathForGlyph(idx[i]);
+      if (!path.isEmpty()) {
+        path.translate(cur);
+        _painter->drawPath(path);
+      }
+      if (i < adv.size()) cur += adv[i];
+    }
+  } else {
+    _painter->setFont(qf);
+    _painter->drawText(QPointF(0, 0), text);
+  }
+  _painter->restore();
 }
 
 void Graphics2D_qt::drawLine(float x1, float y1, float x2, float y2) {
