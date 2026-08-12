@@ -2838,7 +2838,7 @@ const Symbol _symbols[]{
   {0x029D0, rel,     "vbrtri"},
   {0x022A2, rel,     "vdash"},
   {0x022EE, rel,     "vdots"},
-  {0x020D1, acc,     "vec"},
+  {0x020D7, acc,     "vec"},
   {0x02A2F, bin,     "vectimes"},
   {0x02228, bin,     "vee"},
   {0x022BB, bin,     "veebar"},
