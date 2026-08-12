@@ -380,15 +380,15 @@ void NewCommandMacro::_init_() {
   env(0, "equation", "\\begin{align}", "\\end{align}");
   // endregion
   // region Predefined commands
-  cmd(1, "operatorname", "\\mathop{\\mathrm{#1}}\\nolimits ");
-  cmd(2, "DeclareMathOperator", "\\newcommand{#1}{\\mathop{\\mathrm{#2}}\\nolimits}");
+  cmd(1, "operatorname", "\\mathop{\\text{#1}}\\nolimits ");
+  cmd(2, "DeclareMathOperator", "\\newcommand{#1}{\\mathop{\\text{#2}}\\nolimits}");
   cmd(1, "substack", "{\\scriptstyle\\begin{array}{c}#1\\end{array}}");
   cmd(2, "dfrac", "\\genfrac{}{}{1}{}{#1}{#2}");
   cmd(2, "tfrac", "\\genfrac{}{}{1}{1}{#1}{#2}");
   cmd(2, "dbinom", "\\genfrac{(}{)}{0pt}{}{#1}{#2}");
   cmd(2, "tbinom", "\\genfrac{(}{)}{0pt}{1}{#1}{#2}");
-  cmd(1, "pmod", "\\qquad(\\mathrm{mod}\\ #1)");
-  cmd(1, "mod", "\\qquad\\mathrm{mod}\\ #1");
+  cmd(1, "pmod", "\\qquad(\\text{mod}\\ #1)");
+  cmd(1, "mod", "\\qquad\\text{mod}\\ #1");
   cmd(1, "pod", "\\qquad(#1)");
   cmd(0, "spbreve", "^{\\makeatletter\\sp@breve\\makeatother}");
   cmd(0, "spcheck", "^{\\vee}");
