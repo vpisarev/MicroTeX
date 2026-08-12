@@ -11,7 +11,7 @@ inline sptr<Atom> _math_type(Parser& tp, Args& args, AtomType type) {
 
 inline macro(mathop) {
   auto a = _math_type(tp, args, AtomType::bigOperator);
-  a->_limitsType = LimitsType::noLimits;
+  a->_limitsType = LimitsType::normal;
   return a;
 }
 
