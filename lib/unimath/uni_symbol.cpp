@@ -2421,7 +2421,7 @@ const Symbol _symbols[]{
   {0x02A1F, opt,     "semi"},
   {0x0003B, puc,     "semicolon"},
   {0x0292D, ord,     "seovnearrow"},
-  {0x029F5, bin,     "setminus"},
+  {0x02216, bin,     "setminus"},
   {0x0266F, ord,     "sharp"},
   {0x02ADF, rel,     "shortdowntack"},
   {0x02ADE, rel,     "shortlefttack"},
