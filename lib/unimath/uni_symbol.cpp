@@ -532,7 +532,7 @@ const Symbol _symbols[]{
   {0x02050, rel,     "closure"},
   {0x02663, ord,     "clubsuit"},
   {0x02233, opt | N, "cntclockoint"},
-  {0x0003A, puc,     "colon"},
+  {0x0003A, rel,     "colon"},
   {0x02254, rel,     "coloneq"},
   {0x02254, rel,     "coloneqq"},
   {0x0002C, puc,     "comma"},
