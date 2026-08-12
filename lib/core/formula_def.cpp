@@ -84,7 +84,7 @@ map<string, string> Formula::_predefFormulaStrs{
   {"Pr",               "\\mathop{\\mathrm{Pr}}"},
   {"gcd",              "\\mathop{\\mathrm{gcd}}"},
   {"deg",              "\\mathop{\\mathrm{deg}}\\nolimits"},
-  {"bmod",             "\\:\\mathbin{\\mathrm{mod}}\\:"},
+  {"bmod",             "\\mathbin{\\mathrm{mod}}"},
   // endregion
   // region symbol alias
   {"arrowvert",        "\\vert"},
