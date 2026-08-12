@@ -387,9 +387,9 @@ void NewCommandMacro::_init_() {
   cmd(2, "tfrac", "\\genfrac{}{}{1}{1}{#1}{#2}");
   cmd(2, "dbinom", "\\genfrac{(}{)}{0pt}{}{#1}{#2}");
   cmd(2, "tbinom", "\\genfrac{(}{)}{0pt}{1}{#1}{#2}");
-  cmd(1, "pmod", "\\qquad\\mathbin{(\\mathrm{mod}\\ #1)}");
-  cmd(1, "mod", "\\qquad\\mathbin{\\mathrm{mod}\\ #1}");
-  cmd(1, "pod", "\\qquad\\mathbin{(#1)}");
+  cmd(1, "pmod", "\\qquad(\\mathrm{mod}\\ #1)");
+  cmd(1, "mod", "\\qquad\\mathrm{mod}\\ #1");
+  cmd(1, "pod", "\\qquad(#1)");
   cmd(0, "spbreve", "^{\\makeatletter\\sp@breve\\makeatother}");
   cmd(0, "spcheck", "^{\\vee}");
   cmd(0, "spdot", "^{\\displaystyle.}");
